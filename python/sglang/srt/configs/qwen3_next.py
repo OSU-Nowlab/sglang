@@ -21,10 +21,7 @@ from transformers.configuration_utils import PretrainedConfig
 from transformers.modeling_rope_utils import rope_config_validation
 from transformers.utils import logging
 
-from sglang.python.sglang.srt.layers.attention.mamba import (
-    CONV_STATE_DTYPE,
-    mamba_ssm_dtype,
-)
+from sglang.python.sglang.srt.layers.attention.mamba import mamba2_state_dtype
 from sglang.srt.distributed.utils import divide
 from sglang.srt.layers.dp_attention import get_attention_tp_size
 
@@ -300,8 +297,9 @@ class Qwen3NextConfig(PretrainedConfig):
             self.linear_key_head_dim,
             self.linear_value_head_dim,
         )
-        conv_dtype = CONV_STATE_DTYPE
-        ssm_dtype = mamba_ssm_dtype()
+        dtypes = mamba2_state_dtype()
+        conv_dtype = dtypes.conv
+        ssm_dtype = dtypes.temporal
         mamba_layers = self.linear_layer_ids
         return (
             conv_state_shape,

@@ -29,7 +29,7 @@ KVCache actually holds the physical kv cache.
 import abc
 import logging
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypeAlias, Union
 
 import numpy as np
 import torch
@@ -106,6 +106,10 @@ class ReqToTokenPool:
         self.free_slots = list(range(self.size))
 
 
+ConvStateShape: TypeAlias = tuple[int, int]
+TemporalStateShape: TypeAlias = tuple[int, int, int]
+
+
 class MambaPool:
     def __init__(
         self,
@@ -113,8 +117,8 @@ class MambaPool:
         conv_dtype: torch.dtype,
         ssm_dtype: torch.dtype,
         num_mamba_layers: int,
-        conv_state_shape: Tuple[int, int],
-        temporal_state_shape: Tuple[int, int],
+        conv_state_shape: ConvStateShape,
+        temporal_state_shape: TemporalStateShape,
         device: str,
         speculative_num_draft_tokens: Optional[int] = None,
     ):
@@ -224,8 +228,8 @@ class HybridReqToTokenPool(ReqToTokenPool):
         conv_dtype: torch.dtype,
         ssm_dtype: torch.dtype,
         mamba_layers: List[int],
-        conv_state_shape: Tuple[int, int],
-        temporal_state_shape: Tuple[int, int],
+        conv_state_shape: ConvStateShape,
+        temporal_state_shape: TemporalStateShape,
         speculative_num_draft_tokens: int,
     ):
         super().__init__(
