@@ -15,14 +15,16 @@
 """Qwen3Hybrid model configuration"""
 
 import enum
-import os
 
 import numpy as np
-import torch
 from transformers.configuration_utils import PretrainedConfig
 from transformers.modeling_rope_utils import rope_config_validation
 from transformers.utils import logging
 
+from sglang.python.sglang.srt.layers.attention.mamba import (
+    CONV_STATE_DTYPE,
+    mamba_ssm_dtype,
+)
 from sglang.srt.distributed.utils import divide
 from sglang.srt.layers.dp_attention import get_attention_tp_size
 
@@ -298,12 +300,8 @@ class Qwen3NextConfig(PretrainedConfig):
             self.linear_key_head_dim,
             self.linear_value_head_dim,
         )
-        conv_dtype = torch.bfloat16
-        dtype_map = {
-            "float32": torch.float32,
-            "bfloat16": torch.bfloat16,
-        }
-        ssm_dtype = dtype_map[os.environ["SGLANG_MAMBA_SSM_DTYPE"]]
+        conv_dtype = CONV_STATE_DTYPE
+        ssm_dtype = mamba_ssm_dtype()
         mamba_layers = self.linear_layer_ids
         return (
             conv_state_shape,
