@@ -18,7 +18,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sglang.python.sglang.srt.layers.attention.mamba import (
-    PAD_SLOT_ID,
     Mamba2StateShape,
     MambaStateDType,
 )
@@ -36,7 +35,7 @@ KVCache actually holds the physical kv cache.
 import abc
 import logging
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import torch
@@ -255,7 +254,7 @@ class HybridReqToTokenPool(ReqToTokenPool):
         mamba2_state_dtypes: MambaStateDType,
         mamba_layers: List[int],
         mamba2_state_shapes: Mamba2StateShape,
-        speculative_num_draft_tokens: int,
+        speculative_num_draft_tokens: int = None,
     ):
         super().__init__(
             size=size,

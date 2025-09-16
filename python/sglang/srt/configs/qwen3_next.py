@@ -23,7 +23,6 @@ from transformers.utils import logging
 
 from sglang.python.sglang.srt.layers.attention.mamba import (
     Mamba2StateShape,
-    MambaStateDType,
     mamba2_state_dtype,
 )
 from sglang.srt.distributed.utils import divide
@@ -285,7 +284,7 @@ class Qwen3NextConfig(PretrainedConfig):
         ]
 
     @property
-    def hybrid_gdn_params(self):
+    def mamba_cache_params(self):
         world_size = get_attention_tp_size()
         conv_dim = (
             self.linear_key_head_dim * self.linear_num_key_heads * 2
@@ -309,7 +308,7 @@ class Qwen3NextConfig(PretrainedConfig):
 
     @property
     def mamba_cache_per_req(self):
-        shapes, dtypes, mamba_layers = self.hybrid_gdn_params
+        shapes, dtypes, mamba_layers = self.mamba_cache_params
         mamba_layers_len = len(mamba_layers)
 
         return (

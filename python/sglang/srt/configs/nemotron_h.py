@@ -18,10 +18,21 @@
 """NemotronH model configuration"""
 
 import regex as re
+from torchvision.utils import np
 from transformers.configuration_utils import PretrainedConfig
 from transformers.utils import logging
 
+from sglang.python.sglang.srt.layers.attention.mamba import (
+    Mamba2StateShape,
+    MambaStateDType,
+    mamba2_state_dtype,
+    mamba2_state_shape,
+)
+from sglang.python.sglang.srt.layers.dp_attention import get_attention_tp_size
+
 logger = logging.get_logger(__name__)
+
+MAMBA = "M"
 
 
 class NemotronHConfig(PretrainedConfig):
@@ -251,12 +262,37 @@ class NemotronHConfig(PretrainedConfig):
         )
 
     @property
-    def layers_block_type(self):
+    def mamba_layers(self):
         return [
-            (
-                "mamba"
-                if self.hybrid_override_pattern[i] == "M"
-                else "attention" if self.hybrid_override_pattern[i] == "*" else "mlp"
-            )
+            i
             for i in range(self.num_hidden_layers)
+            if self.hybrid_override_pattern[i] == MAMBA
         ]
+
+    @property
+    def mamba2_state_shapes(self):
+        intermediate_size = self.mamba_num_heads * self.mamba_head_dim
+
+        return mamba2_state_shape(
+            intermediate_size=intermediate_size,
+            tp_world_size=get_attention_tp_size(),
+            n_groups=self.n_groups,
+            num_heads=self.mamba_num_heads,
+            head_dim=self.mamba_head_dim,
+            state_size=self.ssm_state_size,
+            conv_kernel=self.conv_kernel,
+        )
+
+    @property
+    def mamba_cache_params(self) -> tuple[Mamba2StateShape, MambaStateDType, list[int]]:
+        return (self.mamba2_state_shapes, mamba2_state_dtype(), self.mamba_layers)
+
+    @property
+    def mamba_cache_per_req(self):
+        shapes, dtypes, mamba_layers = self.mamba_cache_params
+        mamba_layers_len = len(mamba_layers)
+
+        return (
+            int(np.prod(shapes.conv)) * dtypes.conv.itemsize
+            + int(np.prod(shapes.temporal)) * dtypes.temporal.itemsize
+        ) * mamba_layers_len
