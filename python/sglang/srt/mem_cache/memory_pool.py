@@ -119,11 +119,8 @@ class MambaPool:
         conv: torch.Tensor
         temporal: torch.Tensor
 
-        def at_layer_idx(self, layer_idx: int):
-            return MambaPool.State(
-                conv=self.conv[layer_idx],
-                temporal=self.temporal[layer_idx],
-            )
+        def at_layer_idx(self, layer: int):
+            return type(self)(**{k: v[layer] for k, v in vars(self).items()})
 
     @dataclass(frozen=True, kw_only=True)
     class SpeculativeState(State):
@@ -315,7 +312,7 @@ class HybridReqToTokenPool(ReqToTokenPool):
     def get_mamba_indices(self, req_indices: torch.Tensor) -> torch.Tensor:
         return self.req_index_to_mamba_index_mapping[req_indices]
 
-    def get_mamba_params(self, layer_id: int) -> MambaPool.State:
+    def get_mamba_params(self, layer_id: int):
         assert layer_id in self.mamba_map
         return self.mamba_pool.get_mamba_params(self.mamba_map[layer_id])
 
