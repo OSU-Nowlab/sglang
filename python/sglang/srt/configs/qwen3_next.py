@@ -21,7 +21,11 @@ from transformers.configuration_utils import PretrainedConfig
 from transformers.modeling_rope_utils import rope_config_validation
 from transformers.utils import logging
 
-from sglang.python.sglang.srt.layers.attention.mamba import mamba2_state_dtype
+from sglang.python.sglang.srt.layers.attention.mamba import (
+    Mamba2StateShape,
+    MambaStateDType,
+    mamba2_state_dtype,
+)
 from sglang.srt.distributed.utils import divide
 from sglang.srt.layers.dp_attention import get_attention_tp_size
 
@@ -291,32 +295,24 @@ class Qwen3NextConfig(PretrainedConfig):
             divide(conv_dim, world_size),
             self.linear_conv_kernel_dim - 1,
         )
-
         temporal_state_shape = (
             divide(self.linear_num_value_heads, world_size),
             self.linear_key_head_dim,
             self.linear_value_head_dim,
         )
-        dtypes = mamba2_state_dtype()
-        conv_dtype = dtypes.conv
-        ssm_dtype = dtypes.temporal
         mamba_layers = self.linear_layer_ids
         return (
-            conv_state_shape,
-            temporal_state_shape,
-            conv_dtype,
-            ssm_dtype,
+            Mamba2StateShape(conv=conv_state_shape, temporal=temporal_state_shape),
+            mamba2_state_dtype(),
             mamba_layers,
         )
 
     @property
     def mamba_cache_per_req(self):
-        conv_state_shape, temporal_state_shape, conv_dtype, ssm_dtype, mamba_layers = (
-            self.hybrid_gdn_params
-        )
+        shapes, dtypes, mamba_layers = self.hybrid_gdn_params
         mamba_layers_len = len(mamba_layers)
 
         return (
-            int(np.prod(conv_state_shape)) * conv_dtype.itemsize
-            + int(np.prod(temporal_state_shape)) * ssm_dtype.itemsize
+            int(np.prod(shapes.conv)) * dtypes.conv.itemsize
+            + int(np.prod(shapes.temporal)) * dtypes.temporal.itemsize
         ) * mamba_layers_len
