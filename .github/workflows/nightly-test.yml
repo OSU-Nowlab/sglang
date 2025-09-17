@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  nightly-test:
+  nightly-test-eval-text-models:
     if: github.repository == 'sgl-project/sglang' || github.event_name == 'pull_request'
     runs-on: 2-gpu-runner
     steps:
@@ -26,8 +26,118 @@ jobs:
         run: |
           bash scripts/ci/ci_install_dependency.sh
 
-      - name: Run test
+      - name: Run eval test for text models
         timeout-minutes: 120
         run: |
           cd test/srt
-          python3 run_suite.py --suite nightly --timeout-per-file 3600
+          python3 test_nightly_gsm8k_eval.py
+
+  nightly-test-perf-text-models:
+    if: github.repository == 'sgl-project/sglang' || github.event_name == 'pull_request'
+    runs-on: 2-gpu-runner
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          bash scripts/ci/ci_install_dependency.sh
+          apt-get install rsync -y
+
+      - name: Run performance test for text models
+        timeout-minutes: 180
+        env:
+          TRACE_BASE_URL: https://raw.githubusercontent.com/mickqian/SGLang-test-nightly/main/traces/${{ github.run_id }}
+          PERFETTO_DEEPLINK_RELAY: ${{ vars.PERFETTO_DEEPLINK_RELAY_URL }}
+        run: |
+          rm -rf test/srt/performance_profiles_text_models/
+          cd test/srt
+          python3 test_nightly_text_models_perf.py
+
+      - name: Checkout storage repo (SGLang-test-nightly)
+        uses: actions/checkout@v4
+        with:
+          repository: mickqian/SGLang-test-nightly
+          token: ${{ secrets.NIGHTLY_PUSH_TOKEN }}
+          path: nightly-storage
+
+      - name: Publish traces to storage repo
+        run: |
+          mkdir -p nightly-storage/traces/${{ github.run_id }}
+          if [ -d test/srt/performance_profiles_text_models ]; then
+            rsync -av --include='/' --include='.json.gz' --exclude='' test/srt/performance_profiles_text_models/ nightly-storage/traces/${{ github.run_id }}/
+          fi
+          cd nightly-storage
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add .
+            git commit -m "Nightly traces for run ${{ github.run_id }} at ${{ github.run_number }}"
+            git push origin HEAD:main
+          else
+            echo "No changes to commit"
+          fi
+
+  nightly-test-eval-vlm-models:
+    if: github.repository == 'sgl-project/sglang' || github.event_name == 'pull_request'
+    runs-on: 2-gpu-runner
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          bash scripts/ci/ci_install_dependency.sh
+
+      - name: Run eval test for VLM models (MMMU-100)
+        timeout-minutes: 240
+        run: |
+          cd test/srt
+          python3 test_nightly_vlm_mmmu_eval.py
+
+
+  nightly-test-perf-vlm-models:
+    if: github.repository == 'sgl-project/sglang' || github.event_name == 'pull_request'
+    runs-on: 2-gpu-runner
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          bash scripts/ci/ci_install_dependency.sh
+          apt-get install rsync -y
+
+      - name: Run perf test for VLM models (MMMU)
+        timeout-minutes: 240
+        env:
+          TRACE_BASE_URL: https://raw.githubusercontent.com/mickqian/SGLang-test-nightly/main/traces/${{ github.run_id }}
+          PERFETTO_DEEPLINK_RELAY: ${{ vars.PERFETTO_DEEPLINK_RELAY_URL }}
+        run: |
+          rm -rf test/srt/performance_profiles_vlms/
+          cd test/srt
+          python3 test_nightly_vlm_models_perf.py
+
+      - name: Checkout storage repo (SGLang-test-nightly)
+        uses: actions/checkout@v4
+        with:
+          repository: mickqian/SGLang-test-nightly
+          token: ${{ secrets.NIGHTLY_PUSH_TOKEN }}
+          path: nightly-storage
+
+      - name: Publish traces to storage repo
+        run: |
+          mkdir -p nightly-storage/traces/${{ github.run_id }}
+          if [ -d test/srt/performance_profiles_vlms ]; then
+            rsync -av --include='/' --include='.json.gz' --exclude='' test/srt/performance_profiles_vlms/ nightly-storage/traces/${{ github.run_id }}/
+          fi
+          cd nightly-storage
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add .
+            git commit -m "Nightly traces for run ${{ github.run_id }} at ${{ github.run_number }}"
+            git push origin HEAD:main
+          else
+            echo "No changes to commit"
+          fi

@@ -14,6 +14,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -1466,3 +1467,155 @@ def dump_bench_raw_result(
 def _ensure_remove_suffix(text: str, suffix: str):
     assert text.endswith(suffix)
     return text.removesuffix(suffix)
+
+
+# results are from `bench_one_batch_server.py`
+def generate_markdown_report_nightly(model, results, input_len, output_len):
+    summary = f"### {model}\n"
+    summary += f"Input lens: {input_len}. Output lens: {output_len}.\n"
+    summary += "| batch size | latency (s) | input throughput (tok/s)  | output throughput (tok/s) | acc length | ITL (ms) | input cost ($/1M) | output cost ($/1M) | profile |\n"
+    summary += "| ---------- | ----------- | ------------------------- | ------------------------- | ---------- | -------- | ----------------- | ------------------ |-------------|\n"
+
+    base_url = os.getenv("TRACE_BASE_URL", "").rstrip("/")
+    # Optional: a relay page that fetches the trace and postMessages it to Perfetto UI.
+    # See: https://perfetto.dev/docs/visualization/deep-linking-to-perfetto-ui
+    relay_base = (
+        "https://mickqian.github.io/sglang-ci-perfetto-relay-page/perfetto_relay.html"
+    )
+    for result in results:
+        # Extract the metrics row that bench_one_batch_server prints (without the profile column)
+        m = re.search(
+            r"\|\s*([\d\.]+)\s*\|\s*([\d\.]+)\s*\|\s*([\d\.]+)\s*\|\s*([\d\.]+)\s*\|\s*(?:n/a|[\d\.]+)\s*\|\s*([\d\.]+)\s*\|\s*([\d\.]+)\s*\|\s*([\d\.]+)\s*\|",
+            result["output"],
+        )
+        if m:
+            # Reconstruct the row and append a placeholder artifact link for profile
+            parts = [part.strip() for part in m.group(0).split("|") if part.strip()]
+            filename = result.get("trace_link")
+            try:
+                from urllib.parse import quote
+            except ImportError:
+                quote = None
+
+            raw_link = f"{base_url}/{filename}"
+
+            # Preferred (per Perfetto docs): send users to a relay that opens Perfetto and postMessages the trace buffer
+            relay_link = (
+                f"{relay_base}?src={quote(raw_link, safe='')}"
+                if quote
+                else f"{relay_base}?src={raw_link}"
+            )
+            row = f"| {' | '.join(parts)} | [trace]({relay_link}) |\n"
+
+            summary += row
+    return summary
+
+
+def extract_trace_link_from_bench_one_batch_server_output(output: str) -> str:
+    match = re.search(r"\[Profile\]\((.*?)\)", output)
+    if match:
+        trace_link = match.group(1)
+        return trace_link
+    return None
+
+
+def parse_models(model_string: str):
+    return [model.strip() for model in model_string.split(",") if model.strip()]
+
+
+def check_model_scores(results, model_score_thresholds, test_name):
+    failed_models = []
+    summary = " | model | status | score | threshold  |\n"
+    summary += "| ----- | ------ | ----- | ---------- | \n"
+
+    for model, score in results:
+        threshold = model_score_thresholds.get(model)
+        if threshold is None:
+            print(f"Warning: No threshold defined for model {model}")
+            continue
+
+        is_success = score >= threshold
+        status_emoji = "✅" if is_success else "❌"
+
+        if not is_success:
+            failed_models.append(
+                f"\nScore Check Failed: {model}\n"
+                f"Model {model} score ({score:.4f}) is below threshold ({threshold:.4f})"
+            )
+
+        line = f"| {model} | {status_emoji} | {score} | {threshold} |\n"
+        summary += line
+
+    print(summary)
+
+    if is_in_ci():
+        write_github_step_summary(f"## {test_name}\n{summary}")
+
+    if failed_models:
+        raise AssertionError("\n".join(failed_models))
+
+
+# Bench knobs for bench_one_batch_server (override by env)
+def _parse_int_list_env(name: str, default_val: str):
+    val = os.environ.get(name, default_val)
+    return [int(x) for x in val.split(",") if x]
+
+
+# Return filenames
+def find_traces_under_path(path: str) -> List[str]:
+    results = []
+    for _, dirs, files in os.walk(path):
+        print(f"{dirs=}")
+        print(f"{files=}")
+        for file in files:
+            if file.endswith(".trace.json.gz"):
+                results.append(f"{file}")
+    return results
+
+
+def _extra_args_for_model(extra_args=[]):
+    args = ["--trust-remote-code", "--cuda-graph-max-bs", "4", "--enable-multimodal"]
+    if extra_args:
+        args.extend(extra_args)
+    return args
+
+
+def popen_launch_server_wrapper(
+    base_url: str, model: str, profile_dir: str = "", extra_args=[]
+):
+    other_args = _extra_args_for_model(extra_args)
+    env = os.environ.copy()
+    env["SGLANG_TORCH_PROFILER_DIR"] = os.path.abspath(profile_dir)
+    process = popen_launch_server(
+        model,
+        base_url,
+        timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
+        other_args=other_args,
+        env=env,
+    )
+    return process
+
+
+def write_results_to_json(model, metrics, mode="a"):
+    result = {
+        "timestamp": datetime.now().isoformat(),
+        "model": model,
+        "metrics": metrics,
+        "score": metrics["score"],
+    }
+
+    existing_results = []
+    if mode == "a" and os.path.exists("results.json"):
+        try:
+            with open("results.json", "r") as f:
+                existing_results = json.load(f)
+        except json.JSONDecodeError:
+            existing_results = []
+
+    if isinstance(existing_results, list):
+        existing_results.append(result)
+    else:
+        existing_results = [result]
+
+    with open("results.json", "w") as f:
+        json.dump(existing_results, f, indent=2)
