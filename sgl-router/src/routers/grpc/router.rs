@@ -112,6 +112,7 @@ impl GrpcRouter {
                     url.clone(),
                     WorkerType::Regular,
                     crate::core::ConnectionMode::Grpc { port: None },
+                    ctx.router_config.api_key.clone(),
                 )
                 .with_circuit_breaker_config(core_cb_config.clone())
                 .with_health_config(HealthConfig {
@@ -279,7 +280,11 @@ impl RouterTrait for GrpcRouter {
 
 #[async_trait]
 impl WorkerManagement for GrpcRouter {
-    async fn add_worker(&self, _worker_url: &str) -> Result<String, String> {
+    async fn add_worker(
+        &self,
+        _worker_url: &str,
+        _api_key: &Option<String>,
+    ) -> Result<String, String> {
         Err("Not implemented".to_string())
     }
 

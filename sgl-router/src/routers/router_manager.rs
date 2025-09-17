@@ -213,16 +213,19 @@ impl RouterManager {
                 config.bootstrap_port,
                 labels.clone(),
                 CircuitBreakerConfig::default(),
+                config.api_key.clone(),
             ),
             Some("decode") => WorkerFactory::create_decode_with_labels(
                 config.url.clone(),
                 labels.clone(),
                 CircuitBreakerConfig::default(),
+                config.api_key.clone(),
             ),
             _ => WorkerFactory::create_regular_with_labels(
                 config.url.clone(),
                 labels.clone(),
                 CircuitBreakerConfig::default(),
+                config.api_key.clone(),
             ),
         };
 
@@ -470,10 +473,15 @@ impl RouterManager {
 #[async_trait]
 impl WorkerManagement for RouterManager {
     /// Add a worker - in multi-router mode, this adds to the registry
-    async fn add_worker(&self, worker_url: &str) -> Result<String, String> {
+    async fn add_worker(
+        &self,
+        worker_url: &str,
+        api_key: &Option<String>,
+    ) -> Result<String, String> {
         // Create a basic worker config request
         let config = WorkerConfigRequest {
             url: worker_url.to_string(),
+            api_key: api_key.clone(),
             model_id: None,
             worker_type: None,
             priority: None,

@@ -256,6 +256,18 @@ impl WorkerRegistry {
             .collect()
     }
 
+    pub fn get_all_urls_with_api_key(&self) -> Vec<(String, Option<String>)> {
+        self.workers
+            .iter()
+            .map(|entry| {
+                (
+                    entry.value().url().to_string(),
+                    entry.value().api_key().clone(),
+                )
+            })
+            .collect()
+    }
+
     /// Get all model IDs with workers
     pub fn get_models(&self) -> Vec<String> {
         self.model_workers
@@ -441,6 +453,7 @@ mod tests {
             "http://worker1:8080".to_string(),
             labels,
             CircuitBreakerConfig::default(),
+            Some("test_api_key".to_string()),
         );
 
         // Register worker (WorkerFactory returns Box<dyn Worker>, convert to Arc)
@@ -474,6 +487,7 @@ mod tests {
             "http://worker1:8080".to_string(),
             labels1,
             CircuitBreakerConfig::default(),
+            Some("test_api_key".to_string()),
         );
 
         let mut labels2 = HashMap::new();
@@ -482,6 +496,7 @@ mod tests {
             "http://worker2:8080".to_string(),
             labels2,
             CircuitBreakerConfig::default(),
+            Some("test_api_key".to_string()),
         );
 
         let mut labels3 = HashMap::new();
@@ -490,6 +505,7 @@ mod tests {
             "http://worker3:8080".to_string(),
             labels3,
             CircuitBreakerConfig::default(),
+            Some("test_api_key".to_string()),
         );
 
         // Register workers

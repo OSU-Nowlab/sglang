@@ -69,14 +69,17 @@ mod tests {
             Arc::new(BasicWorker::new(
                 "http://w1:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w2:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w3:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
         ];
 
@@ -95,14 +98,17 @@ mod tests {
             Arc::new(BasicWorker::new(
                 "http://w1:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w2:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key2".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w3:8000".to_string(),
                 WorkerType::Regular,
+                None,
             )),
         ];
 
@@ -123,10 +129,12 @@ mod tests {
             Arc::new(BasicWorker::new(
                 "http://w1:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w2:8000".to_string(),
                 WorkerType::Regular,
+                None,
             )),
         ];
 

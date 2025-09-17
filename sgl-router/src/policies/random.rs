@@ -61,14 +61,17 @@ mod tests {
             Arc::new(BasicWorker::new(
                 "http://w1:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w2:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w3:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
         ];
 
@@ -92,10 +95,12 @@ mod tests {
             Arc::new(BasicWorker::new(
                 "http://w1:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
             Arc::new(BasicWorker::new(
                 "http://w2:8000".to_string(),
                 WorkerType::Regular,
+                Some("test_api_key".to_string()),
             )),
         ];
 
@@ -114,6 +119,7 @@ mod tests {
         let workers: Vec<Arc<dyn Worker>> = vec![Arc::new(BasicWorker::new(
             "http://w1:8000".to_string(),
             WorkerType::Regular,
+            Some("test_api_key".to_string()),
         ))];
 
         workers[0].set_healthy(false);
